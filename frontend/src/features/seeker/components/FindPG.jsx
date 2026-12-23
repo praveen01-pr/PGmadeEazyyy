@@ -11,9 +11,25 @@ const FindPG = () => {
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   
+  const CACHE_KEY = 'pg_cached_approved_properties';
   const [savedIds, setSavedIds] = useState([]);
-  const [properties, setProperties] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [properties, setProperties] = useState(() => {
+    try {
+      const cached = localStorage.getItem('pg_cached_approved_properties');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading, setLoading] = useState(() => {
+    try {
+      const cached = localStorage.getItem('pg_cached_approved_properties');
+      return !(cached && JSON.parse(cached)?.length > 0);
+    } catch {
+      return true;
+    }
+  });
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [currentImageIndex, setCurrentImageIndex] = useState({});
   const [selectedProperty, setSelectedProperty] = useState(null);
@@ -84,23 +100,42 @@ const FindPG = () => {
     }
   };
 
-  const fetchApprovedProperties = async () => {
+  const fetchApprovedProperties = async (attempt = 1) => {
+    const hasExisting = properties.length > 0;
     try {
-      setLoading(true);
+      if (hasExisting) {
+        setIsRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
       const response = await propertyApi.getApprovedProperties();
-      setProperties(response || []);
+      const list = Array.isArray(response) ? response : [];
+      setProperties(list);
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(list));
+      } catch {
+        // Ignore storage quota errors
+      }
       // Initialize current image index for each property
       const initialIndexes = {};
-      response.forEach(property => {
+      list.forEach(property => {
         initialIndexes[property.id] = 0;
       });
       setCurrentImageIndex(initialIndexes);
     } catch (error) {
+      if (attempt < 2) {
+        setTimeout(() => fetchApprovedProperties(attempt + 1), 2000);
+        return;
+      }
       console.error('Error fetching properties:', error);
-      setError('Failed to load properties');
-      toast.error('Failed to load properties');
+      if (!hasExisting) {
+        setError('Server is still waking up or unreachable. Please try again.');
+        toast.error('Failed to load properties');
+      }
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
   };
 
@@ -109,7 +144,7 @@ const FindPG = () => {
     if (property && property.images && property.images.length > 0) {
       setCurrentImageIndex(prev => ({
         ...prev,
-        [propertyId]: (prev[propertyId] + 1) % property.images.length
+        [propertyId]: ((prev[propertyId] || 0) + 1) % property.images.length
       }));
     }
   };
@@ -119,7 +154,7 @@ const FindPG = () => {
     if (property && property.images && property.images.length > 0) {
       setCurrentImageIndex(prev => ({
         ...prev,
-        [propertyId]: prev[propertyId] === 0 ? property.images.length - 1 : prev[propertyId] - 1
+        [propertyId]: (prev[propertyId] || 0) === 0 ? property.images.length - 1 : (prev[propertyId] || 0) - 1
       }));
     }
   };
@@ -170,10 +205,16 @@ const FindPG = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-red-500 text-center p-4 bg-red-50 rounded-lg">
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-4 px-4">
+        <div className="text-red-400 text-center p-4 bg-red-950/40 border border-red-600/40 rounded-lg max-w-md">
           {error}
         </div>
+        <button
+          onClick={() => fetchApprovedProperties(1)}
+          className="px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-lg transition-colors"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -183,16 +224,23 @@ const FindPG = () => {
       <div className="container mx-auto px-4 py-8 pb-32">
         
         {/* Header Back & Title */}
-        <div className="flex items-center gap-4 mb-6">
-          <button
-            onClick={() => navigate('/seeker-dashboard')}
-            className="p-2 rounded-lg bg-orange-600 text-white hover:bg-orange-500 transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-            Find Your Perfect PG
-          </h1>
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => navigate('/seeker-dashboard')}
+              className="p-2 rounded-lg bg-orange-600 text-white hover:bg-orange-500 transition-colors"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+              Find Your Perfect PG
+            </h1>
+          </div>
+          {isRefreshing && (
+            <span className="text-xs text-orange-400 animate-pulse">
+              Syncing live listings...
+            </span>
+          )}
         </div>
 
         {/* Top Card: Search Bar & City Selector */}
@@ -379,8 +427,8 @@ const FindPG = () => {
                         {property.images && property.images.length > 0 ? (
                           <>
                             <img
-                              src={property.images[currentImageIndex[property.id]]}
-                              alt={`${property.name} - Image ${currentImageIndex[property.id] + 1}`}
+                              src={property.images[currentImageIndex[property.id] || 0]}
+                              alt={`${property.name} - Image ${(currentImageIndex[property.id] || 0) + 1}`}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />
                             {property.images.length > 1 && (
