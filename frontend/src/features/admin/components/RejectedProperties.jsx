@@ -18,7 +18,7 @@ const AdminRejectedProperties = () => {
       setLoading(true);
       const rejectedProperties = await propertyApi.getRejectedProperties();
       setProperties(rejectedProperties);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load rejected properties');
     } finally {
       setLoading(false);

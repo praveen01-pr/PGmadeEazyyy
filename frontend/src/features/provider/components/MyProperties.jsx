@@ -23,24 +23,11 @@ const MyProperties = () => {
       setLoading(true);
       const ownerProperties = await propertyApi.getPropertiesByOwner(user.email);
       setProperties(ownerProperties);
-    } catch (err) {
+    } catch {
       setError('Failed to load properties');
       toast.error('Failed to load properties');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'PENDING':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'APPROVED':
-        return 'bg-green-100 text-green-800';
-      case 'REJECTED':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
     }
   };
 
@@ -104,14 +91,9 @@ const MyProperties = () => {
       loadProperties();
       setEditingProperty(null);
       setEditForm({});
-    } catch (error) {
+    } catch {
       toast.error('Failed to update property');
     }
-  };
-
-  const handleCancel = () => {
-    setEditingProperty(null);
-    setEditForm({});
   };
 
   const handleInputChange = (e) => {
@@ -143,7 +125,7 @@ const MyProperties = () => {
         await propertyApi.deleteProperty(propertyId);
         toast.success('Property deleted successfully');
         loadProperties(); // Reload the properties list
-      } catch (err) {
+      } catch {
         toast.error('Failed to delete property');
       }
     }

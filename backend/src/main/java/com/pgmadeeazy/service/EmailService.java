@@ -26,15 +26,22 @@ public class EmailService {
     @Value("${spring.mail.username}")
     private String fromEmail;
 
+    @Value("${app.frontend-url:https://p-gmade-eazyyy.vercel.app}")
+    private String frontendUrl;
+
     public void sendRegistrationEmail(String to, String name, String userType) {
         new Thread(() -> {
             try {
                 logger.info("Attempting to send email to: {}", to);
                 
+                String baseUrl = frontendUrl.endsWith("/")
+                    ? frontendUrl.substring(0, frontendUrl.length() - 1)
+                    : frontendUrl;
+
                 Context context = new Context();
                 context.setVariable("name", name);
                 context.setVariable("userType", userType);
-                context.setVariable("loginUrl", "http://localhost:5173/login");
+                context.setVariable("loginUrl", baseUrl + "/login");
 
                 String emailContent = templateEngine.process("registration-email", context);
                 logger.debug("Generated email content: {}", emailContent);

@@ -16,7 +16,7 @@ export default function PendingApprovals() {
       setLoading(true);
       const properties = await propertyApi.getPendingProperties();
       setPendingProperties(properties);
-    } catch (err) {
+    } catch {
       setError('Failed to load pending properties');
       toast.error('Failed to load pending properties');
     } finally {
@@ -29,7 +29,7 @@ export default function PendingApprovals() {
       await propertyApi.approveProperty(propertyId, 'Property approved by admin');
       toast.success('Property approved successfully');
       loadPendingProperties();
-    } catch (err) {
+    } catch {
       toast.error('Failed to approve property');
     }
   };
@@ -41,7 +41,7 @@ export default function PendingApprovals() {
         await propertyApi.rejectProperty(propertyId, reason);
         toast.success('Property rejected successfully');
         loadPendingProperties();
-      } catch (err) {
+      } catch {
         toast.error('Failed to reject property');
       }
     }

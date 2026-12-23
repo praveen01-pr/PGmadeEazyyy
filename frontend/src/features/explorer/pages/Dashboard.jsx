@@ -12,7 +12,6 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const api = useApi();
   const [pgs, setPGs] = useState([]);
-  const [filters, setFilters] = useState({});
   const [selectedPG, setSelectedPG] = useState(null);
 
   useEffect(() => {
@@ -22,7 +21,6 @@ const Dashboard = () => {
   }, [user, navigate]);
 
   const handleSearch = async (newFilters) => {
-    setFilters(newFilters);
     try {
       const response = await api.pgApi.searchPGs(newFilters);
       setPGs(response.data);

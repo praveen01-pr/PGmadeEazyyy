@@ -43,7 +43,7 @@ const PropertyApproval = () => {
   const handleApproval = async (propertyId, action) => {
     try {
       if (action === 'approve') {
-        await propertyApi.approveProperty(propertyId);
+        await propertyApi.approveProperty(propertyId, 'Approved by Admin');
         toast.success('Property approved successfully');
         // Navigate to available PGs after approval
         navigate('/admin-dashboard/available-pgs');

@@ -18,7 +18,6 @@ import com.pgmadeeazy.service.PayPalService;
 
 @RestController
 @RequestMapping("/api/bookings/payments")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class PayPalController {
 
     private static final Logger logger = LoggerFactory.getLogger(PayPalController.class);

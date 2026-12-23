@@ -22,7 +22,7 @@ const RejectedProperties = () => {
       // Filter only rejected properties
       const rejectedProperties = ownerProperties.filter(prop => prop.approvalStatus === 'REJECTED');
       setProperties(rejectedProperties);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load rejected properties');
     } finally {
       setLoading(false);

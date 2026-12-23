@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { useApi } from '../../../hooks/useApi';
 
 export const usePGSearch = () => {

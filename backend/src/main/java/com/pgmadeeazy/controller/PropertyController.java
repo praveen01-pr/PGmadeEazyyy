@@ -30,7 +30,6 @@ import com.pgmadeeazy.service.exceptions.PropertyNotFoundException;
 
 @RestController
 @RequestMapping("/api/properties")
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 public class PropertyController {
     
     private static final Logger logger = LoggerFactory.getLogger(PropertyController.class);
@@ -89,6 +88,8 @@ public class PropertyController {
         } catch (ImageUploadException e) {
             logger.error("Failed to upload images", e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to upload images: " + e.getMessage());
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             logger.error("Failed to create property", e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to create property: " + e.getMessage());
@@ -149,6 +150,8 @@ public class PropertyController {
             List<Property> properties = propertyService.getPendingProperties();
             logger.info("Found {} pending properties", properties.size());
             return ResponseEntity.ok(properties);
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             logger.error("Error fetching pending properties", e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to fetch pending properties");
@@ -164,9 +167,12 @@ public class PropertyController {
     @PostMapping("/{id}/approve")
     public ResponseEntity<Property> approveProperty(
             @PathVariable String id,
-            @RequestPart("approvalNote") String approvalNote) {
+            @RequestPart(value = "approvalNote", required = false) String approvalNote) {
         try {
-            Property approvedProperty = propertyService.approveProperty(id, "Admin", approvalNote);
+            String note = (approvalNote == null || approvalNote.isBlank() || "undefined".equals(approvalNote))
+                ? "Approved by Admin"
+                : approvalNote;
+            Property approvedProperty = propertyService.approveProperty(id, "Admin", note);
             return ResponseEntity.ok(approvedProperty);
         } catch (PropertyNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
@@ -178,9 +184,12 @@ public class PropertyController {
     @PostMapping("/{id}/reject")
     public ResponseEntity<Property> rejectProperty(
             @PathVariable String id,
-            @RequestPart("rejectionReason") String rejectionReason) {
+            @RequestPart(value = "rejectionReason", required = false) String rejectionReason) {
         try {
-            Property rejectedProperty = propertyService.rejectProperty(id, rejectionReason);
+            String reason = (rejectionReason == null || rejectionReason.isBlank())
+                ? "Rejected by Admin"
+                : rejectionReason;
+            Property rejectedProperty = propertyService.rejectProperty(id, reason);
             return ResponseEntity.ok(rejectedProperty);
         } catch (PropertyNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());

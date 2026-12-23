@@ -1,7 +1,12 @@
 import axios from 'axios';
 import Cookies from 'js-cookie';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD
+    ? 'https://pgmadeeazy-backend.onrender.com'
+    : 'http://localhost:8080');
 
 // Create axios instance with default config
 const api = axios.create({
@@ -36,6 +41,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       // Handle unauthorized access
       Cookies.remove('token');
+      Cookies.remove('user');
       window.location.href = '/login';
     }
     return Promise.reject(error);
@@ -302,8 +308,13 @@ export const bookingApi = {
     return response.data;
   },
 
-  updatePaymentStatus: async (paymentId, status) => {
+  updatePaymentRecordStatus: async (paymentId, status) => {
     const response = await api.put(`/api/bookings/payments/${paymentId}/status?status=${status}`);
+    return response.data;
+  },
+
+  getProviderBookings: async (providerId) => {
+    const response = await api.get(`/api/bookings/provider/${providerId}`);
     return response.data;
   },
 

@@ -35,7 +35,7 @@ const Contact = () => {
         subject: '',
         message: ''
       });
-    } catch (error) {
+    } catch {
       toast.error('Failed to send message. Please try again.');
     } finally {
       setLoading(false);

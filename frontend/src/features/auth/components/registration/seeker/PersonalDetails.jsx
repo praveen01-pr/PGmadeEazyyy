@@ -1,13 +1,7 @@
-import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 
 const PersonalDetails = ({ formData, handleChange, errors }) => {
-  const [maxDate] = useState(() => {
-    const date = new Date();
-    date.setFullYear(date.getFullYear() - 18);
-    return date.toISOString().split('T')[0];
-  });
 
   return (
     <div className="space-y-4">

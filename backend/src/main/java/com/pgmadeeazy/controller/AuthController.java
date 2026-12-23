@@ -21,7 +21,6 @@ import java.util.Collections;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class AuthController {
 
     @Autowired
@@ -42,24 +41,6 @@ public class AuthController {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody Object userData) {
-        try {
-            if (userData instanceof Seeker seeker) {
-                seeker.setPassword(passwordEncoder.encode(seeker.getPassword()));
-                seekerRepository.save(seeker);
-                return ResponseEntity.status(HttpStatus.CREATED).body("Seeker registered successfully");
-            } else if (userData instanceof Provider provider) {
-                provider.setPassword(passwordEncoder.encode(provider.getPassword()));
-                providerRepository.save(provider);
-                return ResponseEntity.status(HttpStatus.CREATED).body("Provider registered successfully");
-            }
-            return ResponseEntity.badRequest().body("Invalid user type");
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Registration failed: " + e.getMessage());
-        }
-    }
-
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
         try {
@@ -69,7 +50,11 @@ public class AuthController {
             Admin admin = adminRepository.findByEmail(loginRequest.getEmail());
 
             if (admin != null) {
-                if (admin.getPassword().equals(loginRequest.getPassword())) {
+                boolean passwordMatches = admin.getPassword() != null && (
+                    passwordEncoder.matches(loginRequest.getPassword(), admin.getPassword()) ||
+                    admin.getPassword().equals(loginRequest.getPassword())
+                );
+                if (passwordMatches) {
                     UserDetails userDetails = userDetailsService.loadUserByUsername(admin.getEmail());
                     String token = jwtUtil.generateToken(userDetails);
                     return ResponseEntity.ok().body(new LoginResponse(
@@ -118,27 +103,5 @@ public class AuthController {
     @GetMapping("/test-cors")
     public ResponseEntity<String> testCors() {
         return ResponseEntity.ok("CORS is working!");
-    }
-
-    @GetMapping("/list-users-debug")
-    public ResponseEntity<?> listUsersDebug() {
-        try {
-            return ResponseEntity.ok(java.util.Map.of(
-                "seekers", seekerRepository.findAll().stream().map(s -> java.util.Map.of(
-                    "id", s.getId(),
-                    "name", s.getFullName(),
-                    "email", s.getEmail(),
-                    "passwordHash", s.getPassword()
-                )).toList(),
-                "providers", providerRepository.findAll().stream().map(p -> java.util.Map.of(
-                    "id", p.getId(),
-                    "name", p.getFullName(),
-                    "email", p.getEmail(),
-                    "passwordHash", p.getPassword()
-                )).toList()
-            ));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
-        }
     }
 }

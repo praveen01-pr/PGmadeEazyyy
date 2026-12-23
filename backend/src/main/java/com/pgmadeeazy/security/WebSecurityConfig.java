@@ -1,6 +1,8 @@
 package com.pgmadeeazy.security;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -16,6 +19,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -31,33 +35,30 @@ public class WebSecurityConfig implements WebMvcConfigurer {
     @Autowired
     private JwtRequestFilter jwtRequestFilter;
 
-    @Value("${cors.allowed-origins:http://localhost:5173}")
+    @Value("${cors.allowed-origins:http://localhost:5173,http://localhost:5174,https://p-gmade-eazyyy.vercel.app}")
     private String allowedOrigins;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         logger.info("Configuring security filter chain");
-        
+
         http
-            .csrf(csrf -> {
-                csrf.disable();
-                logger.info("CSRF protection disabled");
-            })
-            .cors(cors -> {
-                cors.configurationSource(corsConfigurationSource());
-                logger.info("CORS configuration applied");
-            })
-            .authorizeHttpRequests(auth -> {
-                auth.requestMatchers("/api/auth/**").permitAll()
-                    .requestMatchers("/api/properties/**").permitAll()
-                    .requestMatchers("/uploads/**").permitAll()
-                    .anyRequest().permitAll();
-                logger.info("Authorization rules configured");
-            })
-            .sessionManagement(session -> {
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS);
-                logger.info("Session management configured as STATELESS");
-            });
+            .csrf(csrf -> csrf.disable())
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/", "/api/health", "/api/auth/**", "/uploads/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/properties", "/api/properties/approved", "/api/properties/*/reviews").permitAll()
+                .requestMatchers("/api/properties/pending", "/api/properties/*/approve", "/api/properties/*/reject").hasAnyAuthority("ROLE_admin", "ROLE_ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/properties/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/bookings/available-rooms").permitAll()
+                .requestMatchers("/api/admin/**", "/api/test/**").hasAnyAuthority("ROLE_admin", "ROLE_ADMIN")
+                .anyRequest().authenticated()
+            )
+            .sessionManagement(session ->
+                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
+            .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
 
         logger.info("Security filter chain configuration completed");
         return http.build();
@@ -66,25 +67,36 @@ public class WebSecurityConfig implements WebMvcConfigurer {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        
-        java.util.List<String> origins = new java.util.ArrayList<>();
+
+        List<String> originPatterns = new ArrayList<>();
         if (allowedOrigins != null && !allowedOrigins.isEmpty()) {
             for (String origin : allowedOrigins.split(",")) {
-                origins.add(origin.trim());
+                String trimmed = origin.trim();
+                if (!trimmed.isEmpty() && !originPatterns.contains(trimmed)) {
+                    originPatterns.add(trimmed);
+                }
             }
-        } else {
-            origins.add("http://localhost:5173");
         }
-        configuration.setAllowedOrigins(origins);
+        for (String defaultPattern : Arrays.asList(
+            "http://localhost:*",
+            "http://127.0.0.1:*",
+            "https://p-gmade-eazyyy.vercel.app",
+            "https://*.vercel.app"
+        )) {
+            if (!originPatterns.contains(defaultPattern)) {
+                originPatterns.add(defaultPattern);
+            }
+        }
+
+        configuration.setAllowedOriginPatterns(originPatterns);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
         configuration.setExposedHeaders(Arrays.asList("Authorization"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
-        
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
-        logger.info("CORS configuration created");
         return source;
     }
 

@@ -14,6 +14,7 @@ import com.pgmadeeazy.model.Seeker;
 import com.pgmadeeazy.repository.BookingRepository;
 import com.pgmadeeazy.repository.PaymentRepository;
 import com.pgmadeeazy.repository.PropertyRepository;
+import com.pgmadeeazy.repository.ProviderRepository;
 import com.pgmadeeazy.repository.SeekerRepository;
 
 @Service
@@ -30,6 +31,9 @@ public class BookingService {
 
     @Autowired
     private SeekerRepository seekerRepository;
+
+    @Autowired
+    private ProviderRepository providerRepository;
 
     public Booking createBooking(Booking booking) {
         // Validate room availability
@@ -51,17 +55,15 @@ public class BookingService {
         List<Booking> overlappingBookings = bookingRepository.findByPropertyId(propertyId)
             .stream()
             .filter(existingBooking -> {
+                if (existingBooking.getStatus() == Booking.BookingStatus.CANCELLED) {
+                    return false;
+                }
                 Date existingStart = existingBooking.getCheckInDate();
                 Date existingEnd = existingBooking.getCheckOutDate();
-
-                // Only consider bookings that overlap with the requested dates
-                // A booking overlaps if:
-                // 1. The new booking's start date falls within an existing booking's date range
-                // 2. The new booking's end date falls within an existing booking's date range
-                // 3. The new booking completely encompasses an existing booking's date range
-                return (checkInDate.before(existingEnd) && checkInDate.after(existingStart)) || // Case 1
-                       (checkOutDate.before(existingEnd) && checkOutDate.after(existingStart)) || // Case 2
-                       (checkInDate.before(existingStart) && checkOutDate.after(existingEnd));    // Case 3
+                if (existingStart == null || existingEnd == null) {
+                    return false;
+                }
+                return checkInDate.before(existingEnd) && checkOutDate.after(existingStart);
             })
             .collect(Collectors.toList());
 
@@ -83,19 +85,17 @@ public class BookingService {
         List<Booking> overlappingBookings = bookingRepository.findByPropertyId(booking.getPropertyId())
             .stream()
             .filter(existingBooking -> {
+                if (existingBooking.getStatus() == Booking.BookingStatus.CANCELLED) {
+                    return false;
+                }
                 Date existingStart = existingBooking.getCheckInDate();
                 Date existingEnd = existingBooking.getCheckOutDate();
                 Date newStart = booking.getCheckInDate();
                 Date newEnd = booking.getCheckOutDate();
-
-                // Only consider bookings that overlap with the requested dates
-                // A booking overlaps if:
-                // 1. The new booking's start date falls within an existing booking's date range
-                // 2. The new booking's end date falls within an existing booking's date range
-                // 3. The new booking completely encompasses an existing booking's date range
-                return (newStart.before(existingEnd) && newStart.after(existingStart)) || // Case 1
-                       (newEnd.before(existingEnd) && newEnd.after(existingStart)) ||     // Case 2
-                       (newStart.before(existingStart) && newEnd.after(existingEnd));     // Case 3
+                if (existingStart == null || existingEnd == null || newStart == null || newEnd == null) {
+                    return false;
+                }
+                return newStart.before(existingEnd) && newEnd.after(existingStart);
             })
             .collect(Collectors.toList());
 
@@ -158,9 +158,12 @@ public class BookingService {
                 }
                 
                 // Set seeker details
-                Seeker seeker = seekerRepository.findById(booking.getSeekerId())
-                    .orElseThrow(() -> new RuntimeException("Seeker not found for ID: " + booking.getSeekerId()));
-                booking.setSeeker(seeker);
+                Seeker seeker = booking.getSeekerId() != null
+                    ? seekerRepository.findById(booking.getSeekerId()).orElse(null)
+                    : null;
+                if (seeker != null) {
+                    booking.setSeeker(seeker);
+                }
                 
                 return booking;
             })
@@ -216,8 +219,17 @@ public class BookingService {
     }
 
     public List<Booking> getProviderBookings(String providerId) {
-        // Get all properties owned by the provider
-        List<Property> providerProperties = propertyRepository.findByOwnerId(providerId);
+        // Get all properties owned by the provider (by ownerId or fallback to ownerEmail)
+        List<Property> providerProperties = new java.util.ArrayList<>(propertyRepository.findByOwnerId(providerId));
+        providerRepository.findById(providerId).ifPresent(provider -> {
+            if (provider.getEmail() != null) {
+                for (Property p : propertyRepository.findByOwnerEmail(provider.getEmail())) {
+                    if (providerProperties.stream().noneMatch(existing -> existing.getId().equals(p.getId()))) {
+                        providerProperties.add(p);
+                    }
+                }
+            }
+        });
         
         // Get all bookings for these properties
         List<Booking> providerBookings = providerProperties.stream()
@@ -235,9 +247,12 @@ public class BookingService {
                 }
 
                 // Set seeker details
-                Seeker seeker = seekerRepository.findById(booking.getSeekerId())
-                    .orElseThrow(() -> new RuntimeException("Seeker not found for ID: " + booking.getSeekerId()));
-                booking.setSeeker(seeker);
+                Seeker seeker = booking.getSeekerId() != null
+                    ? seekerRepository.findById(booking.getSeekerId()).orElse(null)
+                    : null;
+                if (seeker != null) {
+                    booking.setSeeker(seeker);
+                }
 
                 return booking;
             })

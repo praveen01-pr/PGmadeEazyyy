@@ -18,8 +18,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import io.jsonwebtoken.Claims;
-
 @Component
 public class JwtRequestFilter extends OncePerRequestFilter {
 
@@ -39,39 +37,23 @@ public class JwtRequestFilter extends OncePerRequestFilter {
         String username = null;
         String jwt = null;
 
-        logger.info("Processing request to: {}", request.getRequestURI());
-        logger.info("Authorization header: {}", authorizationHeader);
+        logger.debug("Processing request to: {}", request.getRequestURI());
 
         if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
             jwt = authorizationHeader.substring(7);
             try {
                 username = jwtUtil.extractUsername(jwt);
-                logger.info("Extracted username from token: {}", username);
-                
-                // Log the token contents for debugging
-                logger.info("Token contents - role: {}, spring_role: {}", 
-                    jwtUtil.extractClaim(jwt, claims -> claims.get("role", String.class)),
-                    jwtUtil.extractClaim(jwt, claims -> claims.get("spring_role", String.class))
-                );
-
-                // Get all claims from token
-                Claims claims = jwtUtil.extractAllClaims(jwt);
-                logger.info("All token claims: {}", claims);
+                logger.debug("Extracted username from token: {}", username);
             } catch (Exception e) {
-                logger.error("Error extracting username from token: {}", e.getMessage());
+                logger.warn("Error extracting username from token: {}", e.getMessage());
             }
-        } else {
-            logger.warn("JWT Token does not begin with Bearer String");
         }
 
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            logger.info("Attempting to authenticate user: {}", username);
             try {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
-                logger.info("Loaded user details with authorities: {}", userDetails.getAuthorities());
 
                 if (jwtUtil.validateToken(jwt, userDetails)) {
-                    logger.info("Token validated successfully");
                     UsernamePasswordAuthenticationToken authenticationToken = 
                         new UsernamePasswordAuthenticationToken(
                             userDetails, 
@@ -82,20 +64,14 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                         new WebAuthenticationDetailsSource().buildDetails(request)
                     );
                     SecurityContextHolder.getContext().setAuthentication(authenticationToken);
-                    logger.info("Authentication set in SecurityContext with authorities: {}", 
-                        SecurityContextHolder.getContext().getAuthentication().getAuthorities());
-                    logger.info("User authenticated successfully: {}", username);
+                    logger.debug("User authenticated successfully: {}", username);
                 } else {
-                    logger.error("Token validation failed");
+                    logger.warn("Token validation failed for user: {}", username);
                 }
             } catch (Exception e) {
-                logger.error("Error during authentication: {}", e.getMessage());
+                logger.warn("Error during authentication: {}", e.getMessage());
             }
-        } else {
-            logger.warn("Username is null or authentication already exists. Username: {}, Has Authentication: {}", 
-                username, SecurityContextHolder.getContext().getAuthentication() != null);
         }
-        logger.info("Filter chain executed");
         chain.doFilter(request, response);
     }
 }

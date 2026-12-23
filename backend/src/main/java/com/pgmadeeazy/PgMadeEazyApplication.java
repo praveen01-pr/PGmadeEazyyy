@@ -29,8 +29,12 @@ public class PgMadeEazyApplication {
     @Bean
     CommandLineRunner initDatabase(PropertyRepository propertyRepository) {
         return args -> {
-            System.out.println("Refreshing and seeding database with 25+ Hyderabad hostels...");
-            propertyRepository.deleteAll();
+            try {
+                if (propertyRepository.count() > 0) {
+                    System.out.println("Database already contains properties; skipping initial seed.");
+                    return;
+                }
+                System.out.println("Seeding empty database with sample properties...");
 
             // Seed other major cities properties
             // 1. Bangalore Budget PG (Boys) - ₹7,500
@@ -198,6 +202,9 @@ public class PgMadeEazyApplication {
             }
 
             System.out.println("25+ Hyderabad hostels successfully seeded!");
+            } catch (Exception e) {
+                System.err.println("Warning: Could not seed database on startup: " + e.getMessage());
+            }
         };
     }
 }

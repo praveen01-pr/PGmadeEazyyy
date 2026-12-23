@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Mail, Phone, Calendar, Home } from 'lucide-react';
-import axios from 'axios';
+import { bookingApi } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 
 const TenantsPage = () => {
@@ -14,15 +14,14 @@ const TenantsPage = () => {
   useEffect(() => {
     const fetchTenants = async () => {
       try {
-        if (!user?.email) {
-          setError('User email not found');
+        if (!user?.id) {
+          setError('User session not found');
           setLoading(false);
           return;
         }
 
-        const response = await axios.get(`${import.meta.env.VITE_API_URL}/api/properties/owner/email/${encodeURIComponent(user.email)}`);
-        // Ensure response.data is an array
-        const tenantsData = Array.isArray(response.data) ? response.data : [];
+        const data = await bookingApi.getProviderBookings(user.id);
+        const tenantsData = Array.isArray(data) ? data : [];
         setTenants(tenantsData);
         setLoading(false);
       } catch (err) {
@@ -33,7 +32,7 @@ const TenantsPage = () => {
     };
 
     fetchTenants();
-  }, [user?.email]); // Update dependency to user.email
+  }, [user?.id]);
 
   if (loading) {
     return (
@@ -75,17 +74,19 @@ const TenantsPage = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {tenants.map((tenant) => (
-              <div key={tenant._id} className="bg-black/80 border border-orange-600 rounded-lg p-6 hover:border-orange-500 transition-colors">
+              <div key={tenant.id} className="bg-black/80 border border-orange-600 rounded-lg p-6 hover:border-orange-500 transition-colors">
                 <div className="flex items-start justify-between mb-4">
                   <div>
-                    <h3 className="text-xl font-semibold text-white mb-1">{tenant.seeker.name}</h3>
+                    <h3 className="text-xl font-semibold text-white mb-1">
+                      {tenant.seeker?.fullName || tenant.seeker?.name || 'Seeker'}
+                    </h3>
                     <p className="text-gray-400 text-sm flex items-center">
                       <Mail className="w-4 h-4 mr-2" />
-                      {tenant.seeker.email}
+                      {tenant.seeker?.email || tenant.email || 'N/A'}
                     </p>
                     <p className="text-gray-400 text-sm flex items-center mt-1">
                       <Phone className="w-4 h-4 mr-2" />
-                      {tenant.seeker.phone || 'N/A'}
+                      {tenant.seeker?.phone || 'N/A'}
                     </p>
                   </div>
                 </div>
@@ -93,17 +94,17 @@ const TenantsPage = () => {
                 <div className="space-y-3 border-t border-orange-600/30 pt-4">
                   <div className="flex items-center text-gray-300">
                     <Home className="w-4 h-4 mr-2 text-orange-500" />
-                    <span className="text-sm">{tenant.property.name}</span>
+                    <span className="text-sm">{tenant.property?.name || 'Property'}</span>
                   </div>
                   <div className="flex items-center text-gray-300">
                     <Calendar className="w-4 h-4 mr-2 text-orange-500" />
                     <span className="text-sm">
-                      From: {new Date(tenant.startDate).toLocaleDateString()}
+                      From: {tenant.checkInDate ? new Date(tenant.checkInDate).toLocaleDateString() : 'N/A'}
                     </span>
                   </div>
                   <div className="flex items-center text-gray-300 pl-6">
                     <span className="text-sm">
-                      To: {new Date(tenant.endDate).toLocaleDateString()}
+                      To: {tenant.checkOutDate ? new Date(tenant.checkOutDate).toLocaleDateString() : 'N/A'}
                     </span>
                   </div>
                 </div>

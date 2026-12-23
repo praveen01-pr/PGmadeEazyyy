@@ -212,6 +212,7 @@ export default function AddProperty() {
         name: formData.basicInfo.name,
         buildingType: formData.basicInfo.buildingType,
         category: formData.basicInfo.category,
+        ownerId: user?.id,
         ownerName: formData.basicInfo.ownerName,
         ownerPhone: formData.basicInfo.ownerPhone,
         ownerEmail: formData.basicInfo.ownerEmail,
@@ -232,7 +233,7 @@ export default function AddProperty() {
 
       // Append images if any
       if (selectedFiles.length > 0) {
-        selectedFiles.forEach((file, index) => {
+        selectedFiles.forEach((file) => {
           submitData.append('images', file);
         });
       }

@@ -3,8 +3,23 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import axios from 'axios';
 import Cookies from 'js-cookie';
+import { API_BASE_URL } from '../services/api';
 
 const AuthContext = createContext(null);
+
+const normalizeUser = (userObj) => {
+  if (!userObj) return null;
+  const normalizedRole = (
+    userObj.role ||
+    userObj.userType?.replace('ROLE_', '') ||
+    ''
+  ).toLowerCase();
+  return {
+    ...userObj,
+    role: normalizedRole,
+    userType: userObj.userType || (normalizedRole ? `ROLE_${normalizedRole.toUpperCase()}` : undefined),
+  };
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -12,13 +27,18 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Check for token in cookies on mount
     const token = Cookies.get('token');
     const userData = Cookies.get('user');
-    
+
     if (token && userData) {
-      const userDataObj = JSON.parse(userData);
-      setUser(userDataObj);
+      try {
+        const userDataObj = normalizeUser(JSON.parse(userData));
+        setUser(userDataObj);
+        axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      } catch {
+        Cookies.remove('token');
+        Cookies.remove('user');
+      }
     }
     setLoading(false);
   }, []);
@@ -27,9 +47,8 @@ export const AuthProvider = ({ children }) => {
     try {
       setError(null);
       setLoading(true);
-      
-      const apiBaseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
-      const response = await axios.post(`${apiBaseUrl}/api/auth/login`, {
+
+      const response = await axios.post(`${API_BASE_URL}/api/auth/login`, {
         email,
         password
       }, {
@@ -40,32 +59,26 @@ export const AuthProvider = ({ children }) => {
       });
 
       const { token, userType, id, name, email: userEmail } = response.data;
-      
+
       if (token && userType && id) {
-        // Store token and user data in cookies
-        Cookies.set('token', token, { expires: 1 }); // 1 day expiry
-        Cookies.set('user', JSON.stringify({
+        const normalizedUser = normalizeUser({
           id,
-          userType: `ROLE_${userType.toUpperCase()}`, // Convert to uppercase once
-          name,
-          email: userEmail
-        }), { expires: 1 });
-        
-        // Update user state immediately
-        setUser({
-          id,
-          userType: `ROLE_${userType.toUpperCase()}`, // Convert to uppercase once
+          role: userType.toLowerCase(),
+          userType: `ROLE_${userType.toUpperCase()}`,
           name,
           email: userEmail
         });
-        
-        // Set the token in axios headers
+
+        Cookies.set('token', token, { expires: 1 });
+        Cookies.set('user', JSON.stringify(normalizedUser), { expires: 1 });
+
+        setUser(normalizedUser);
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         axios.defaults.headers.common['Content-Type'] = 'application/json';
-        
+
         return true;
       }
-      
+
       throw new Error('Invalid credentials');
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed');
@@ -77,46 +90,17 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    // Clear token and user data from cookies
     Cookies.remove('token');
     Cookies.remove('user');
-    
-    // Clear user state
     setUser(null);
     setError(null);
-    
-    // Clear any auth tokens from axios
-    axios.defaults.headers.common['Authorization'] = '';
+    delete axios.defaults.headers.common['Authorization'];
   };
 
   const isAuthenticated = () => {
     const token = Cookies.get('token');
     return !!token;
   };
-
-  // Add a useEffect to update user state when cookies change
-  useEffect(() => {
-    const checkUser = () => {
-      const token = Cookies.get('token');
-      const userData = Cookies.get('user');
-      
-      if (token && userData) {
-        const userDataObj = JSON.parse(userData);
-        setUser(userDataObj);
-      } else {
-        setUser(null);
-      }
-    };
-
-    // Initial check
-    checkUser();
-
-    // Listen for cookie changes
-    const observer = new MutationObserver(checkUser);
-    observer.observe(document, { subtree: true, childList: true });
-
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <AuthContext.Provider value={{

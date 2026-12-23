@@ -27,7 +27,6 @@ import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/api/bookings")
-@CrossOrigin(origins = "*")
 public class BookingController {
 
     @Autowired

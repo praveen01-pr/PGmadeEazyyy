@@ -8,8 +8,5 @@ export default defineConfig({
   server: {
     port: 5173,
     cors: true
-  },
-  define: {
-    'import.meta.env.VITE_API_BASE_URL': JSON.stringify('http://localhost:8080')
   }
 })

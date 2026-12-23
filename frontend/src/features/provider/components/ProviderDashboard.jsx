@@ -51,14 +51,15 @@ const ProviderDashboard = () => {
   }, [isSidebarOpen]);
 
   useEffect(() => {
-    loadProperties();
-  }, []);
+    if (user?.email) {
+      loadProperties();
+    }
+  }, [user?.email]);
 
   const loadProperties = async () => {
     try {
       setLoading(true);
-      const ownerName = user.name;
-      const ownerProperties = await propertyApi.getPropertiesByOwner(ownerName);
+      const ownerProperties = await propertyApi.getPropertiesByOwner(user.email);
       setProperties(ownerProperties);
     } catch {
       toast.error('Failed to load properties');
@@ -85,8 +86,8 @@ const ProviderDashboard = () => {
     }
   };
 
-  const handleEdit = (propertyId) => {
-    navigate(`/provider/edit-property/${propertyId}`);
+  const handleEdit = () => {
+    navigate('/provider-dashboard/my-properties');
   };
 
   if (loading) {
@@ -204,8 +205,8 @@ const ProviderDashboard = () => {
                 <div key={property.id} className="bg-black/50 p-6 rounded-lg border border-orange-600">
                   <div className="flex justify-between items-start mb-4">
                     <h3 className="text-xl font-semibold text-white">{property.name}</h3>
-                    <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(property.status)}`}>
-                      {property.status}
+                    <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(property.approvalStatus)}`}>
+                      {property.approvalStatus}
                     </span>
                   </div>
                   <p className="text-sm text-gray-300 mb-2">{property.city}, {property.area}</p>
@@ -218,7 +219,7 @@ const ProviderDashboard = () => {
                     >
                       Edit
                     </button>
-                    {property.status === 'PENDING' && (
+                    {property.approvalStatus === 'PENDING' && (
                       <div className="flex items-center text-yellow-500">
                         <AlertCircle className="w-4 h-4 mr-1" />
                         <span className="text-sm">Awaiting Approval</span>
